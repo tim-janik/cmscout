@@ -77,6 +77,15 @@ build: ## Build the cmscout binary
 	CGO_ENABLED=1 go build -buildvcs=false -trimpath -ldflags '-X main.version=$(version)' -o cmscout ./cmd/cmscout
 .PHONY: build
 
+prefix = /usr/local
+install: build ## Install cmscout into prefix/bin, default /usr/local/bin
+	install -Dm755 cmscout '$(DESTDIR)$(prefix)/bin/cmscout'
+.PHONY: install
+
+uninstall: ## Remove the installed cmscout
+	rm -f '$(DESTDIR)$(prefix)/bin/cmscout'
+.PHONY: uninstall
+
 version: ## Print the release version
 	@echo "$(version)  $(version_date)"
 .PHONY: version
@@ -108,7 +117,10 @@ package: build ## Build the binary release archive
 distcheck: dist ## Build and check release archives from the source tarball
 	work=$$(mktemp -d) && trap 'rm -rf $$work' EXIT && \
 	  tar -xJf artifacts/$(distname).tar.xz -C $$work && \
-	  $(MAKE) -C $$work/$(distname) package test vet && \
+	  $(MAKE) -C $$work/$(distname) package test vet install DESTDIR=$$work/inst && \
+	  test -x $$work/inst$(prefix)/bin/cmscout && \
+	  $(MAKE) -C $$work/$(distname) uninstall DESTDIR=$$work/inst && \
+	  test ! -e $$work/inst$(prefix)/bin/cmscout && \
 	  cp $$work/$(distname)/artifacts/$(package).tar.xz artifacts/ && \
 	  tar -xJf artifacts/$(package).tar.xz -C $$work && \
 	  cd $$work/$(distname) && \

@@ -109,6 +109,7 @@ Tree-sitter grammars are C libraries, so builds need `CGO_ENABLED=1`, which the 
 git clone https://github.com/tim-janik/cmscout
 cd cmscout
 make build		# produces ./cmscout
+make install		# installs into /usr/local/bin, honors prefix and DESTDIR
 make test		# full test suite
 make run		# runs cmscout on testdata/ fixture files
 make vet
