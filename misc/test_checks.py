@@ -22,7 +22,7 @@ class CheckFixture (unittest.TestCase):
     for name in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'CHECK_BASE', 'CHECK_HEAD'):
       self.env.pop (name, None)
     self.write ('Makefile', 'all: build\nbuild check test:\nvariable := value\n')
-    self.write ('.version', 'v1.0.0 2026-10-16 00:00:00 +0000\n')
+    self.write ('version.sh', '#!/bin/bash\necho 1.0.0 2026-10-16 00:00:00 +0000\n')
 
   def write (self, path, text):
     target = self.root / path
