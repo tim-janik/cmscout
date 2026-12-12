@@ -3,14 +3,10 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
-# Baked .version, else .version as git archive bakes it.
-version_info != grep -xm1 '^v\?[0-9][^$$]*' .version || git archive HEAD .version | tar -xOf -
-TAG := $(word 1, $(version_info))
+# release-kit's version.sh prints "VERSION DATE"; DIST_VERSION overrides it, e.g. for nightlies.
+version_info != bash version.sh
+version := $(or $(DIST_VERSION),$(word 1, $(version_info)))
 version_date := $(wordlist 2, 4, $(version_info))
-version = $(patsubst v%,%,$(TAG))
-ifeq ($(word 4, $(version_info)),)	# do we have any version?
-$(error Missing version information, need git describe or .version)
-endif
 distname := cmscout-$(version)
 platform = $(shell go env GOOS GOARCH | paste -sd-)
 package = $(distname)-$(platform)
@@ -85,14 +81,12 @@ version: ## Print the release version
 	@echo "$(version)  $(version_date)"
 .PHONY: version
 
-# DIST_VERSION overrides the release version, e.g. a nightly tag plus -g<hash>; dist bakes it into .version.
 dist: ## Build the source release archive
-	$(eval TAG := $(or $(DIST_VERSION),$(TAG)))
-	$(eval version_info := $(TAG) $(version_date))
-	$(eval distname := cmscout-$(version))
 	git diff --quiet HEAD -- || echo 'WARNING: working tree is dirty' >&2
-	rm -rf artifacts && mkdir artifacts && echo '$(version_info)' > artifacts/.version
-	git archive --prefix=$(distname)/ --add-file=artifacts/.version HEAD ':!.version' | xz -T1 -9 > artifacts/$(distname).tar.xz
+	rm -rf artifacts && mkdir artifacts
+	bash version.sh --bake $(version) > artifacts/version.sh && chmod +x artifacts/version.sh
+	git archive --prefix=$(distname)/ --add-file=artifacts/version.sh HEAD ':!version.sh' | xz -T1 -9 > artifacts/$(distname).tar.xz
+	rm artifacts/version.sh
 	ls -lh artifacts/*
 .PHONY: dist
 
@@ -108,10 +102,11 @@ package: build ## Build the binary release archive
 	rm -rf artifacts/$(package)
 .PHONY: package
 
+# DIST_VERSION= lets the unpacked tree read its baked version.sh.
 distcheck: dist ## Build and check release archives from the source tarball
 	work=$$(mktemp -d) && trap 'rm -rf $$work' EXIT && \
 	  tar -xJf artifacts/$(distname).tar.xz -C $$work && \
-	  $(MAKE) -C $$work/$(distname) package test vet && \
+	  $(MAKE) -C $$work/$(distname) DIST_VERSION= package test vet && \
 	  cp $$work/$(distname)/artifacts/$(package).tar.xz artifacts/ && \
 	  tar -xJf artifacts/$(package).tar.xz -C $$work && \
 	  cd $$work/$(distname) && \
